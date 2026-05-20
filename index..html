@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>モホ面深度異常：地震波解析官</title>
+  <style>
+    :root {
+      --bg0: #070b14;
+      --bg1: #101827;
+      --bg2: #172235;
+      --panel: rgba(16, 24, 39, 0.88);
+      --panel2: rgba(28, 39, 59, 0.92);
+      --line: rgba(148, 163, 184, 0.28);
+      --text: #e5edf8;
+      --muted: #a7b4c8;
+      --accent: #38bdf8;
+      --accent2: #f97316;
+      --good: #22c55e;
+      --bad: #ef4444;
+      --warn: #facc15;
+      --shadow: 0 24px 70px rgba(0,0,0,.45);
+      --radius: 22px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 20% 10%, rgba(56,189,248,.16), transparent 28%),
+        radial-gradient(circle at 88% 22%, rgba(249,115,22,.12), transparent 32%),
+        linear-gradient(180deg, var(--bg0), var(--bg1) 48%, #05080e);
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
+      background-size: 34px 34px;
+      mask-image: linear-gradient(to bottom, rgba(0,0,0,.7), transparent 90%);
+    }
+
+    .wrap {
+      width: min(1120px, calc(100% - 28px));
+      margin: 0 auto;
+      padding: 28px 0 44px;
+    }
+
+    header {
+      display: grid;
+      grid-template-columns: 1.2fr .8fr;
+      gap: 18px;
+      align-items: stretch;
+      margin-bottom: 18px;
+    }
+
+    .hero, .status, .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(14px);
+    }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      padding: 28px;
+    }
+
+    .hero::after {
+      content: "Pn / Pg / PmP / Moho";
+      position: absolute;
+      right: -28px;
+      top: 18px;
+      font-size: 58px;
+      font-weight: 900;
+      letter-spacing: .04em;
+      color: rgba(148, 163, 184, .055);
+      transform: rotate(-6deg);
+      white-space: nowrap;
+    }
+
+    .eyebrow {
+      color: var(--accent);
+      font-weight: 800;
+      letter-spacing: .12em;
+      font-size: 12px;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(28px, 4.4vw, 54px);
+      line-height: 1.05;
+      letter-spacing: -.05em;
+    }
+
+    .hero p {
+      color: var(--muted);
+      max-width: 720px;
+      line-height: 1.8;
+      margin: 16px 0 0;
+    }
+
+    .status {
+      padding: 20px;
+      display: grid;
+      gap: 14px;
+    }
+
+    .meterBox {
+      display: grid;
+      gap: 8px;
+    }
+
+    .meterTop {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 13px;
+      gap: 10px;
+    }
+
+    .bar {
+      height: 12px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, .14);
+      overflow: hidden;
+      border: 1px solid rgba(148, 163, 184, .22);
+    }
+
+    .bar > span {
+      display: block;
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), #a78bfa, var(--accent2));
+      border-radius: inherit;
+      transition: width .45s ease;
+    }
+
+    .miniGrid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .mini {
+      padding: 12px;
+      border-radius: 16px;
+      background: rgba(255,255,255,.045);
+      border: 1px solid rgba(255,255,255,.08);
+    }
+
+    .mini .num {
+      font-size: 26px;
+      font-weight: 900;
+    }
+
+    .mini .label {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 2px;
+    }
+
+    .game {
+      display: grid;
+      grid-template-columns: 1fr 330px;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .card {
+      padding: 22px;
+    }
+
+    .stageTag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: #dbeafe;
+      background: rgba(56,189,248,.12);
+      border: 1px solid rgba(56,189,248,.22);
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      margin-bottom: 16px;
+    }
+
+    .questionNo {
+      color: var(--accent2);
+      font-weight: 900;
+      letter-spacing: .08em;
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+
+    .question {
+      font-size: clamp(20px, 3vw, 30px);
+      line-height: 1.38;
+      font-weight: 850;
+      margin: 0 0 18px;
+      letter-spacing: -.02em;
+    }
+
+    .visual {
+      margin: 16px 0 18px;
+      padding: 16px;
+      border-radius: 18px;
+      background: rgba(2, 6, 23, .48);
+      border: 1px solid rgba(148, 163, 184, .2);
+      overflow: hidden;
+    }
+
+    .visual svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .choices {
+      display: grid;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      border: none;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    .choice {
+      width: 100%;
+      text-align: left;
+      padding: 15px 16px;
+      border-radius: 17px;
+      background: rgba(255,255,255,.055);
+      border: 1px solid rgba(255,255,255,.1);
+      line-height: 1.55;
+      transition: transform .15s ease, background .15s ease, border-color .15s ease;
+    }
+
+    .choice:hover, .choice:focus-visible {
+      transform: translateY(-1px);
+      background: rgba(56,189,248,.12);
+      border-color: rgba(56,189,248,.32);
+      outline: none;
+    }
+
+    .choice.correct {
+      background: rgba(34,197,94,.16);
+      border-color: rgba(34,197,94,.62);
+    }
+
+    .choice.wrong {
+      background: rgba(239,68,68,.16);
+      border-color: rgba(239,68,68,.62);
+    }
+
+    .choice.disabled {
+      pointer-events: none;
+      opacity: .9;
+    }
+
+    .feedback {
+      display: none;
+      margin-top: 16px;
+      padding: 16px;
+      border-radius: 18px;
+      background: rgba(15, 23, 42, .8);
+      border: 1px solid rgba(148, 163, 184, .24);
+      line-height: 1.75;
+    }
+
+    .feedback.show { display: block; }
+    .feedback b.good { color: var(--good); }
+    .feedback b.bad { color: var(--bad); }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 16px;
+    }
+
+    .primary, .secondary {
+      padding: 12px 16px;
+      border-radius: 15px;
+      font-weight: 900;
+      transition: transform .15s ease, filter .15s ease;
+    }
+
+    .primary {
+      color: #06121f;
+      background: linear-gradient(135deg, #7dd3fc, #fbbf24);
+    }
+
+    .secondary {
+      color: var(--text);
+      background: rgba(255,255,255,.065);
+      border: 1px solid rgba(255,255,255,.12);
+    }
+
+    .primary:hover, .secondary:hover { transform: translateY(-1px); filter: brightness(1.08); }
+
+    .sideTitle {
+      font-weight: 900;
+      font-size: 17px;
+      margin-bottom: 12px;
+    }
+
+    .log {
+      display: grid;
+      gap: 10px;
+      max-height: 500px;
+      overflow: auto;
+      padding-right: 4px;
+    }
+
+    .logItem {
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(255,255,255,.045);
+      border: 1px solid rgba(255,255,255,.08);
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .logItem.ok { border-color: rgba(34,197,94,.35); }
+    .logItem.ng { border-color: rgba(239,68,68,.35); }
+
+    .startPanel {
+      display: grid;
+      gap: 16px;
+    }
+
+    .rules {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .rule {
+      padding: 14px;
+      border-radius: 16px;
+      background: rgba(255,255,255,.045);
+      border: 1px solid rgba(255,255,255,.08);
+      color: var(--muted);
+      line-height: 1.65;
+    }
+
+    .resultRank {
+      font-size: clamp(28px, 5vw, 56px);
+      font-weight: 950;
+      letter-spacing: -.05em;
+      margin: 6px 0 8px;
+      color: #fef3c7;
+    }
+
+    .scoreBig {
+      font-size: 24px;
+      color: var(--accent);
+      font-weight: 900;
+      margin-bottom: 14px;
+    }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 880px) {
+      header, .game { grid-template-columns: 1fr; }
+      .rules { grid-template-columns: 1fr; }
+      .hero { padding: 22px; }
+      .card { padding: 18px; }
+      .status { order: -1; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <section class="hero">
+        <div class="eyebrow">Ultra Hard Earth Physics Quiz</div>
+        <h1>モホ面深度異常：<br>地震波解析官</h1>
+        <p>
+          モホロビチッチ不連続面をテーマにした、かなり意地悪な4択クイズです。
+          地震波速度、海洋地殻、大陸地殻、蛇紋岩化、Project Mohole、偽モホ判定まで含めた超難問仕様です。
+        </p>
+      </section>
+
+      <aside class="status">
+        <div class="meterBox">
+          <div class="meterTop"><span>解析進行度</span><span id="progressText">0 / 20</span></div>
+          <div class="bar"><span id="progressBar"></span></div>
+        </div>
+        <div class="miniGrid">
+          <div class="mini"><div class="num" id="scoreNum">0</div><div class="label">正解数</div></div>
+          <div class="mini"><div class="num" id="streakNum">0</div><div class="label">連続正解</div></div>
+          <div class="mini"><div class="num" id="accuracyNum">0%</div><div class="label">正答率</div></div>
+          <div class="mini"><div class="num" id="modeNum">待機</div><div class="label">解析状態</div></div>
+        </div>
+      </aside>
+    </header>
+
+    <main class="game">
+      <section class="card" id="mainCard"></section>
+      <aside class="card">
+        <div class="sideTitle">解析ログ</div>
+        <div class="log" id="log"></div>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    const questions = [
+      {
+        stage: "観測史",
+        q: "モホ面の発見に最も直接的に関係した観測はどれか。",
+        choices: [
+          "表面波の分散曲線に、低速度層の周期依存性が現れた",
+          "近地地震記録に、直接波とは別の到達時刻を持つP波・S波群が現れた",
+          "重力異常から、マントル密度の水平勾配が一意に決定された",
+          "地磁気異常から、海洋底拡大の縞状パターンが発見された"
+        ],
+        a: 1,
+        exp: "モホロビチッチの発見の鍵は、地震波の走時解析です。地殻内を進む波と、下の高速層で屈折して戻る波の到達時刻差が重要でした。"
+      },
+      {
+        stage: "速度境界",
+        q: "モホ面を地震学的に最もシンプルに表現するとどれか。",
+        choices: [
+          "S波が完全に消失する深さ",
+          "P波速度が急に増加する境界",
+          "密度が急に減少する境界",
+          "表面波速度が必ず最小になる深さ"
+        ],
+        a: 1,
+        exp: "モホ面は一般に、地殻から上部マントルへ移るところでP波速度が増加する不連続面として扱われます。"
+      },
+      {
+        stage: "海洋地殻",
+        q: "典型的な海洋地殻下のモホ面について、最も妥当な説明はどれか。",
+        choices: [
+          "大陸地殻より深く、平均50〜70km付近にある",
+          "大陸地殻より浅く、海底下数km〜10km程度にある",
+          "深さは全球でほぼ一定で、約35kmに固定される",
+          "海洋リソスフェアでは、原理的にモホ面は形成されない"
+        ],
+        a: 1,
+        exp: "海洋地殻は大陸地殻より薄いため、モホ面は比較的浅くなります。ただし海嶺や低速拡大軸では構造が複雑です。"
+      },
+      {
+        stage: "大陸地殻",
+        q: "大陸下のモホ面が深くなりやすい代表的な場所はどれか。",
+        choices: [
+          "厚い山脈や造山帯の下",
+          "中央海嶺の軸部直下",
+          "海溝外側隆起の浅部",
+          "若い海洋地殻の中央部"
+        ],
+        a: 0,
+        exp: "山脈や衝突帯の下では地殻が厚くなり、モホ面が深くなることがあります。いわゆる地殻の根のイメージです。"
+      },
+      {
+        stage: "定義の罠",
+        q: "モホ面の物理的意味として、最も正確に近いものはどれか。",
+        choices: [
+          "花崗岩質上部地殻と玄武岩質下部地殻の境界",
+          "地殻物質と上部マントル物質に対応しやすい弾性波速度境界",
+          "リソスフェアとアセノスフェアを分ける熱的境界",
+          "外核とマントルを分ける化学的境界"
+        ],
+        a: 1,
+        exp: "モホ面はまず地震波速度境界です。岩石学的には地殻とマントルの境界に対応しやすいですが、完全に単純な面とは限りません。"
+      },
+      {
+        stage: "岩石学",
+        q: "モホ面直下の代表的な岩石として、最も想定されやすいものはどれか。",
+        choices: ["石英閃緑岩", "かんらん岩", "石灰岩", "泥質片岩"],
+        a: 1,
+        exp: "上部マントルの代表的岩石は、かんらん岩系です。ハルツバージャイトやレルゾライトなどが議論されます。"
+      },
+      {
+        stage: "海洋地殻断面",
+        q: "海洋地殻の単純モデルで、モホ面の上側に位置しやすい岩石組み合わせはどれか。",
+        choices: [
+          "花崗岩・流紋岩・片麻岩",
+          "玄武岩・ドレライト・斑れい岩",
+          "石灰岩・チャート・蛇紋岩",
+          "角閃岩・エクロジャイト・泥岩"
+        ],
+        a: 1,
+        exp: "海洋地殻は玄武岩質〜斑れい岩質、その下にマントルかんらん岩という基本モデルで理解されます。"
+      },
+      {
+        stage: "不一致問題",
+        q: "モホ面が“化学境界”と“地震波速度境界”として完全一致しない可能性がある理由はどれか。",
+        choices: [
+          "地震波は真空中を進むため、岩石組成を反映しないため",
+          "温度・圧力・含水・変成作用が波速度を変えるため",
+          "モホ面は地磁気反転面なので、速度とは無関係なため",
+          "地殻とマントルは密度が完全に同一であるため"
+        ],
+        a: 1,
+        exp: "速度は岩石の種類だけでなく、温度、圧力、割れ目、流体、変成、蛇紋岩化などに影響されます。"
+      },
+      {
+        stage: "蛇紋岩化",
+        q: "蛇紋岩化したマントルがモホ面解釈を難しくする主な理由はどれか。",
+        choices: [
+          "蛇紋岩化によりS波速度が低下し、地殻的に見える場合がある",
+          "蛇紋岩化によりP波が完全反射され、透過しなくなる",
+          "蛇紋岩化によりマントルが金属核と同じ密度になる",
+          "蛇紋岩化により地震波の周波数がゼロに固定される"
+        ],
+        a: 0,
+        exp: "含水したかんらん岩、つまり蛇紋岩化したマントルは低速度化し、通常の地殻—マントル境界像を乱すことがあります。"
+      },
+      {
+        stage: "逆転モホ",
+        q: "“逆転モホ”という表現に最も近い状況はどれか。",
+        choices: [
+          "通常とは逆に、境界下側のS波速度が低く見える",
+          "モホ面が核—マントル境界より深く沈み込む",
+          "P波がS波より常に遅くなる",
+          "海洋地殻が大陸地殻の上に重力的に浮上する"
+        ],
+        a: 0,
+        exp: "通常はモホ面下側で速度が高くなりますが、前弧マントルの蛇紋岩化などで逆の速度応答が見える場合があります。"
+      },
+      {
+        stage: "手法選別",
+        q: "モホ面の検出に最も直接的に使われる地震学的手法として不自然なものはどれか。",
+        choices: ["屈折法地震探査", "レシーバ関数解析", "反射法地震探査", "炭素14年代測定"],
+        a: 3,
+        exp: "炭素14年代測定は有機物の年代測定に使う手法で、モホ面の速度境界検出とは関係しません。"
+      },
+      {
+        stage: "レシーバ関数",
+        q: "レシーバ関数解析がモホ面推定で利用する代表的情報はどれか。",
+        choices: [
+          "遠地地震波のP-S変換波",
+          "津波の最大波高分布",
+          "火山灰中のジルコン年代",
+          "海水中の酸素同位体比"
+        ],
+        a: 0,
+        exp: "遠地地震波が地下境界で変換される波、特にPからSへの変換を使って不連続面の深さを推定します。"
+      },
+      {
+        stage: "深度推定",
+        visual: "section",
+        q: "図のように、海洋域・大陸域・造山帯でモホ面深度が変化する場合、最も浅いモホ面が想定されやすい環境はどれか。",
+        choices: [
+          "若い海洋地殻の形成場",
+          "ヒマラヤ型衝突帯の中心部",
+          "厚い大陸クラトンの根",
+          "大陸衝突で二重化した下部地殻"
+        ],
+        a: 0,
+        exp: "海洋地殻は薄く、中央海嶺や若い海洋地殻の形成場ではモホ面が浅くなりやすいです。"
+      },
+      {
+        stage: "掘削計画",
+        q: "モホ面を掘削で直接到達しようとした計画に関係する名称はどれか。",
+        choices: ["Project Mohole", "Project Plowshare", "Project Blue Book", "Project West Ford"],
+        a: 0,
+        exp: "Project Moholeは、海洋地殻を通してモホ面到達を目指した有名な科学掘削計画です。"
+      },
+      {
+        stage: "超深度掘削",
+        q: "コラ半島超深度掘削坑について、モホ面との関係で最も適切なのはどれか。",
+        choices: [
+          "人類が初めてモホ面を直接貫通した掘削である",
+          "約12km超まで到達したが、モホ面到達には至らなかった",
+          "海洋地殻を掘削してマントルかんらん岩を採取した",
+          "外核の液体鉄を直接採取した唯一の掘削である"
+        ],
+        a: 1,
+        exp: "コラ超深度掘削坑は非常に深い掘削ですが、大陸地殻下のモホ面には到達していません。"
+      },
+      {
+        stage: "速度値",
+        q: "モホ面付近のP波速度として、一般的なイメージに最も近い組み合わせはどれか。",
+        choices: [
+          "地殻下部 約2km/s、マントル上部 約3km/s",
+          "地殻下部 約6〜7km/s、マントル上部 約8km/s",
+          "地殻下部 約11km/s、マントル上部 約4km/s",
+          "地殻下部 約0.3km/s、マントル上部 約1km/s"
+        ],
+        a: 1,
+        exp: "下部地殻では6〜7km/s程度、上部マントルでは8km/s前後というイメージが基本です。"
+      },
+      {
+        stage: "遷移帯",
+        q: "モホ面が“地震波速度の不連続”として見えにくくなる要因として最も妥当なのはどれか。",
+        choices: [
+          "速度変化が急ではなく、広い遷移帯になっている",
+          "地殻が完全な真空で満たされている",
+          "S波が地球内部で常にP波より速いため",
+          "マントルが液体水のみで構成されるため"
+        ],
+        a: 0,
+        exp: "現実の地下では、境界がシャープな面ではなく、温度・岩相・流体状態が連続的に変わる遷移帯として見える場合があります。"
+      },
+      {
+        stage: "オフィオライト",
+        q: "オフィオライトがモホ面研究で重要視される理由として最も適切なのはどれか。",
+        choices: [
+          "海洋リソスフェア断面の一部が陸上に露出しているため",
+          "地球中心核の金属組成を直接観察できるため",
+          "大陸地殻上部の花崗岩だけを完全保存するため",
+          "地震計を設置できない地域でGPSを代用するため"
+        ],
+        a: 0,
+        exp: "オフィオライトは海洋地殻〜上部マントルの断面を陸上で観察できる手がかりになります。"
+      },
+      {
+        stage: "偽モホ判定",
+        visual: "travel",
+        q: "走時図で、距離が大きくなるほど直接波Pgより早く到達し始める高速層経由の波として最も近いものはどれか。",
+        choices: [
+          "Pn：モホ面下の高速層を屈折して戻る波",
+          "Lg：下部地殻だけを水平反射し続ける波",
+          "PKP：外核を通過して近地観測点へ戻る波",
+          "Rayleigh波：表面を進むため常に最速になる波"
+        ],
+        a: 0,
+        exp: "Pgは地殻内を進む波、Pnはモホ面下の高速マントル上部を伝わる屈折波です。遠くなるとPnが先に到達する領域があります。"
+      },
+      {
+        stage: "総合罠問題",
+        q: "モホ面に関する最も危険な誤解はどれか。",
+        choices: [
+          "モホ面は地殻とマントルの境界として扱われる",
+          "モホ面は地震波速度の変化から推定される",
+          "モホ面は地球全体で完全に同じ深さの球面である",
+          "モホ面の深さは地域のテクトニクスで変化する"
+        ],
+        a: 2,
+        exp: "モホ面は海洋域、大陸域、山脈、沈み込み帯などで深さも見え方も変わります。完全に同じ深さの球面ではありません。"
+      }
+    ];
+
+    const main = document.getElementById('mainCard');
+    const logEl = document.getElementById('log');
+    const scoreNum = document.getElementById('scoreNum');
+    const streakNum = document.getElementById('streakNum');
+    const accuracyNum = document.getElementById('accuracyNum');
+    const modeNum = document.getElementById('modeNum');
+    const progressText = document.getElementById('progressText');
+    const progressBar = document.getElementById('progressBar');
+
+    let index = 0;
+    let score = 0;
+    let streak = 0;
+    let answered = false;
+    let order = [];
+
+    function shuffle(array) {
+      const a = [...array];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function initOrder() {
+      order = questions.map((_, i) => i);
+    }
+
+    function updateStatus() {
+      const done = index;
+      const pct = Math.round((done / questions.length) * 100);
+      scoreNum.textContent = score;
+      streakNum.textContent = streak;
+      accuracyNum.textContent = done ? Math.round((score / done) * 100) + '%' : '0%';
+      modeNum.textContent = done >= questions.length ? '完了' : (answered ? '判定済' : '解析中');
+      progressText.textContent = `${Math.min(done, questions.length)} / ${questions.length}`;
+      progressBar.style.width = pct + '%';
+    }
+
+    function addLog(text, ok) {
+      const div = document.createElement('div');
+      div.className = 'logItem ' + (ok ? 'ok' : 'ng');
+      div.textContent = text;
+      logEl.prepend(div);
+    }
+
+    function visual(type) {
+      if (type === 'section') {
+        return `
+          <div class="visual" aria-label="模式断面図">
+            <svg viewBox="0 0 760 250" role="img">
+              <defs>
+                <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#1d4ed8" stop-opacity=".55"/>
+                  <stop offset="100%" stop-color="#020617" stop-opacity=".15"/>
+                </linearGradient>
+                <linearGradient id="g2" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#f97316" stop-opacity=".55"/>
+                  <stop offset="100%" stop-color="#7c2d12" stop-opacity=".15"/>
+                </linearGradient>
+              </defs>
+              <rect x="0" y="0" width="760" height="250" rx="20" fill="#07111f"/>
+              <path d="M0 64 C80 58, 120 46, 180 58 C260 74, 330 40, 400 44 C500 50, 560 95, 640 72 C690 58, 720 58, 760 60 L760 110 L0 110 Z" fill="url(#g1)"/>
+              <path d="M0 110 C90 120, 160 124, 230 118 C315 108, 370 134, 450 126 C540 116, 600 142, 760 124 L760 205 L0 205 Z" fill="#334155" opacity=".78"/>
+              <path d="M0 154 C100 148, 170 138, 240 146 C325 158, 390 180, 480 162 C570 145, 630 172, 760 160" fill="none" stroke="#fbbf24" stroke-width="5" stroke-linecap="round" stroke-dasharray="12 10"/>
+              <path d="M0 205 L760 205 L760 250 L0 250 Z" fill="url(#g2)"/>
+              <text x="28" y="38" fill="#dbeafe" font-size="18" font-weight="800">Oceanic / Continental / Orogenic Section</text>
+              <text x="36" y="96" fill="#bfdbfe" font-size="13">薄い海洋地殻</text>
+              <text x="360" y="92" fill="#bfdbfe" font-size="13">大陸地殻</text>
+              <text x="575" y="114" fill="#bfdbfe" font-size="13">造山帯</text>
+              <text x="305" y="185" fill="#fde68a" font-size="14" font-weight="900">Moho?</text>
+              <text x="35" y="230" fill="#fed7aa" font-size="13">upper mantle</text>
+            </svg>
+          </div>`;
+      }
+      if (type === 'travel') {
+        return `
+          <div class="visual" aria-label="走時図">
+            <svg viewBox="0 0 760 280" role="img">
+              <rect x="0" y="0" width="760" height="280" rx="20" fill="#07111f"/>
+              <line x1="80" y1="220" x2="700" y2="220" stroke="#64748b" stroke-width="2"/>
+              <line x1="80" y1="220" x2="80" y2="40" stroke="#64748b" stroke-width="2"/>
+              <text x="660" y="250" fill="#94a3b8" font-size="13">距離</text>
+              <text x="28" y="50" fill="#94a3b8" font-size="13" transform="rotate(-90 28,50)">到達時刻</text>
+              <path d="M90 205 L690 70" fill="none" stroke="#38bdf8" stroke-width="4" stroke-linecap="round"/>
+              <path d="M90 220 L260 160 L690 96" fill="none" stroke="#fbbf24" stroke-width="4" stroke-linecap="round" stroke-dasharray="10 8"/>
+              <circle cx="280" cy="157" r="6" fill="#f97316"/>
+              <text x="500" y="78" fill="#bae6fd" font-size="16" font-weight="900">Pg?</text>
+              <text x="430" y="128" fill="#fde68a" font-size="16" font-weight="900">Pn?</text>
+              <text x="285" y="148" fill="#fed7aa" font-size="13">交差距離</text>
+            </svg>
+          </div>`;
+      }
+      return '';
+    }
+
+    function startScreen() {
+      updateStatus();
+      main.innerHTML = `
+        <div class="startPanel">
+          <div class="stageTag">🛰️ 地殻深部解析シミュレーション</div>
+          <h2 class="question">モホロビチッチ不連続面だけで作った、超マニアック検定です。</h2>
+          <div class="rules">
+            <div class="rule">問題は全20問。単なる暗記ではなく、地震波・岩石学・テクトニクスの複合問題です。</div>
+            <div class="rule">選択肢はすべて“それっぽく”作っています。文章の長さで正解を推測しにくいよう調整済みです。</div>
+            <div class="rule">途中から模式断面図や走時図が出ます。地球物理の解析官になった気分で解いてください。</div>
+            <div class="rule">スマホ操作対応。GitHub PagesにこのHTMLをそのままアップロードできます。</div>
+          </div>
+          <div class="actions">
+            <button class="primary" onclick="startGame()">解析開始</button>
+            <button class="secondary" onclick="showRanks()">ランク表を見る</button>
+          </div>
+        </div>
+      `;
+    }
+
+    window.showRanks = function() {
+      main.innerHTML = `
+        <div class="stageTag">🏅 深度ランク表</div>
+        <h2 class="question">あなたはどの深度まで到達できるか？</h2>
+        <div class="rules">
+          <div class="rule"><b>0〜4問：</b>表層堆積物</div>
+          <div class="rule"><b>5〜8問：</b>上部地殻</div>
+          <div class="rule"><b>9〜12問：</b>下部地殻</div>
+          <div class="rule"><b>13〜16問：</b>モホ面到達者</div>
+          <div class="rule"><b>17〜19問：</b>上部マントル住民</div>
+          <div class="rule"><b>20問：</b>モホロビチッチ本人級</div>
+        </div>
+        <div class="actions"><button class="primary" onclick="startScreen()">戻る</button></div>
+      `;
+    }
+
+    window.startGame = function() {
+      initOrder();
+      index = 0;
+      score = 0;
+      streak = 0;
+      answered = false;
+      logEl.innerHTML = '';
+      addLog('解析任務を開始。地殻深部からの信号を待機中。', true);
+      renderQuestion();
+    }
+
+    function renderQuestion() {
+      answered = false;
+      updateStatus();
+      const q = questions[order[index]];
+      const mixed = shuffle(q.choices.map((text, originalIndex) => ({ text, originalIndex })));
+      main.innerHTML = `
+        <div class="stageTag">🧭 ${q.stage}</div>
+        <div class="questionNo">QUESTION ${index + 1} / ${questions.length}</div>
+        <h2 class="question">${q.q}</h2>
+        ${visual(q.visual)}
+        <div class="choices">
+          ${mixed.map((c, i) => `<button class="choice" data-original="${c.originalIndex}"><b>${String.fromCharCode(65+i)}.</b> ${c.text}</button>`).join('')}
+        </div>
+        <div class="feedback" id="feedback"></div>
+        <div class="actions hidden" id="nextActions">
+          <button class="primary" onclick="nextQuestion()">${index === questions.length - 1 ? '解析結果を見る' : '次の観測点へ'}</button>
+        </div>
+      `;
+      document.querySelectorAll('.choice').forEach(btn => {
+        btn.addEventListener('click', () => answer(btn, q));
+        btn.addEventListener('touchend', (e) => { e.preventDefault(); answer(btn, q); }, { passive: false });
+      });
+    }
+
+    function answer(btn, q) {
+      if (answered) return;
+      answered = true;
+      const selected = Number(btn.dataset.original);
+      const ok = selected === q.a;
+      if (ok) {
+        score++;
+        streak++;
+      } else {
+        streak = 0;
+      }
+
+      document.querySelectorAll('.choice').forEach(b => {
+        b.classList.add('disabled');
+        const ori = Number(b.dataset.original);
+        if (ori === q.a) b.classList.add('correct');
+        if (b === btn && !ok) b.classList.add('wrong');
+      });
+
+      const fb = document.getElementById('feedback');
+      fb.classList.add('show');
+      fb.innerHTML = `${ok ? '<b class="good">正解。</b>' : '<b class="bad">不正解。</b>'}<br>${q.exp}`;
+      document.getElementById('nextActions').classList.remove('hidden');
+      addLog(`Q${index + 1}：${ok ? '正解' : '不正解'} / ${q.stage}`, ok);
+      index++;
+      updateStatus();
+    }
+
+    window.nextQuestion = function() {
+      if (index >= questions.length) {
+        resultScreen();
+      } else {
+        renderQuestion();
+      }
+    }
+
+    function rank(score) {
+      if (score === 20) return 'モホロビチッチ本人級';
+      if (score >= 17) return '上部マントル住民';
+      if (score >= 13) return 'モホ面到達者';
+      if (score >= 9) return '下部地殻';
+      if (score >= 5) return '上部地殻';
+      return '表層堆積物';
+    }
+
+    function comment(score) {
+      if (score === 20) return 'これは完全に地球物理ガチ勢です。走時曲線を見ただけで地下構造を疑うタイプです。';
+      if (score >= 17) return 'かなり強いです。モホ面を単なる暗記用語ではなく、速度境界として理解しています。';
+      if (score >= 13) return '十分に難問突破レベルです。大陸・海洋・蛇紋岩化の罠にもかなり対応できています。';
+      if (score >= 9) return '良い線です。岩石学と地震波の対応関係を押さえると一気に伸びます。';
+      if (score >= 5) return '基礎用語は見えています。ただし、このゲームは選択肢がかなり意地悪です。';
+      return 'まだ地表付近です。でも題材がマニアックすぎるので、むしろ普通です。';
+    }
+
+    function resultScreen() {
+      updateStatus();
+      const r = rank(score);
+      const acc = Math.round((score / questions.length) * 100);
+      main.innerHTML = `
+        <div class="stageTag">📡 最終解析結果</div>
+        <div class="scoreBig">${score} / ${questions.length} 正解｜正答率 ${acc}%</div>
+        <div class="resultRank">${r}</div>
+        <p style="color:var(--muted);line-height:1.8;margin:0 0 16px;">${comment(score)}</p>
+        <div class="visual">
+          <svg viewBox="0 0 760 220" role="img" aria-label="深度ランク図">
+            <rect x="0" y="0" width="760" height="220" rx="20" fill="#07111f"/>
+            <rect x="50" y="35" width="660" height="28" rx="12" fill="#38bdf8" opacity=".24"/>
+            <rect x="50" y="66" width="660" height="28" rx="12" fill="#60a5fa" opacity=".23"/>
+            <rect x="50" y="97" width="660" height="28" rx="12" fill="#a78bfa" opacity=".22"/>
+            <rect x="50" y="128" width="660" height="28" rx="12" fill="#facc15" opacity=".22"/>
+            <rect x="50" y="159" width="660" height="28" rx="12" fill="#f97316" opacity=".24"/>
+            <text x="70" y="55" fill="#dbeafe" font-size="14">表層堆積物</text>
+            <text x="70" y="86" fill="#dbeafe" font-size="14">上部地殻</text>
+            <text x="70" y="117" fill="#dbeafe" font-size="14">下部地殻</text>
+            <text x="70" y="148" fill="#fde68a" font-size="14" font-weight="900">モホ面</text>
+            <text x="70" y="179" fill="#fed7aa" font-size="14">上部マントル</text>
+            <circle cx="${80 + (score / questions.length) * 600}" cy="142" r="12" fill="#fef3c7"/>
+            <text x="${95 + (score / questions.length) * 600}" y="147" fill="#fef3c7" font-size="14" font-weight="900">あなた</text>
+          </svg>
+        </div>
+        <div class="actions">
+          <button class="primary" onclick="startGame()">再解析する</button>
+          <button class="secondary" onclick="startScreen()">タイトルへ戻る</button>
+        </div>
+      `;
+      addLog(`最終ランク：${r}`, true);
+    }
+
+    initOrder();
+    startScreen();
+  </script>
+</body>
+</html>
